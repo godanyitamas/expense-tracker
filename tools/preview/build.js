@@ -32,7 +32,9 @@ for (let i = 11; i >= 0; i--) {
         merchant: `${c} shop ${k}`, category: c, amount: Math.round((amount / 4) * 100) / 100 });
     }
   });
-  months.push({ month: m, total: Math.round(total * 100) / 100 });
+  // Saved: none in some months, one withdrawal month, a big deposit in the current month.
+  const saved = i === 11 || i % 4 === 1 ? 0 : i === 5 ? -300 : i === 0 ? 2000 : 500;
+  months.push({ month: m, total: Math.round(total * 100) / 100, saved });
   if (i < 10) salary.push({ month: m, amount: i === 0 ? 2500 : 1400 + Math.round(rnd() * 300), estimate: i >= 8 });
 }
 

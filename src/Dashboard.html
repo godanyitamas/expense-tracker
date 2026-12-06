@@ -34,6 +34,7 @@
           padding: 7px 15px; font: inherit; font-size: 13px; cursor: pointer; }
   .chip.on { background: var(--chip-on-bg); color: var(--chip-on-fg); border-color: var(--chip-on-bg); }
   .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  @media (max-width: 520px) { .kpi:last-child:nth-child(odd) { grid-column: 1 / -1; } } /* no lone tile on phones */
   .kpi, .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px; min-width: 0; }
   .kpi .label { font-size: 12px; color: var(--muted); }
   .kpi .value { font: 400 28px/1.2 ui-serif, Georgia, serif; margin-top: 4px; font-variant-numeric: tabular-nums; }
@@ -90,6 +91,7 @@
  
   <section class="kpis">
     <div class="kpi"><div class="label" id="k1-label">Spent</div><div class="value" id="k1"></div><div class="note" id="k1-note"></div></div>
+    <div class="kpi"><div class="label" id="k2-label">Saved</div><div class="value" id="k2"></div><div class="note" id="k2-note"></div></div>
     <div class="kpi"><div class="label">Biggest category</div><div class="value text" id="k3"></div><div class="note" id="k3-note"></div></div>
   </section>
  
@@ -148,6 +150,8 @@
   const monthKeys = months.map((m) => m.month);
   const total = new Map(months.map((m) => [m.month, m.total]));
   const catAmt = new Map(D.cats.map((r) => [r.month + '|' + r.category, r.amount]));
+  // Saved: net money moved to the Points pocket per month (category "Saved"; never counted as spending).
+  const saved = new Map(months.map((m) => [m.month, m.saved || 0]));
   const salary = new Map((D.salary || []).map((r) => [r.month, r]));
   const avgBefore = (m, get) => {
     const i = monthKeys.indexOf(m);
@@ -239,6 +243,12 @@
       const d = document.createElement('span'); d.className = tot > avg ? 'up' : 'down'; d.textContent = signed(tot / avg - 1);
       note.append(d, ' vs 6-month average');
     } else note.textContent = 'No earlier months to compare';
+    const sv = saved.get(m) || 0, sv12 = months.reduce((s, r) => s + (r.saved || 0), 0);
+    $('k2-label').textContent = 'Saved in ' + mLong(m) + sofar;
+    $('k2').textContent = (sv < 0 ? '−' : '') + eur0.format(Math.abs(sv));
+    $('k2').className = 'value' + (sv > 0 ? ' down' : sv < 0 ? ' up' : '');
+    $('k2-note').textContent = sv < 0 ? 'taken out of Points pocket'
+      : sv12 ? eur0.format(sv12) + ' in the last 12 months' : 'Moves to Points pocket';
     const top = catsFor(m)[0];
     $('k3').textContent = top ? top.category : '—';
     $('k3-note').textContent = top ? eur0.format(top.amount) + (top.share != null ? ' · ' + pct(top.share) + ' of the month' : '') : '';
@@ -373,7 +383,7 @@
     const conns = D.connections || (D.validUntil ? [{ bank: 'Revolut', validUntil: D.validUntil, renewUrl: D.renewUrl }] : []);
     const dateLong = (d) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
     conns.forEach((c) => { if (c.validUntil) parts.push(`${c.bank} access until ${dateLong(c.validUntil)}`); });
-    parts.push('Transfers and joint-account payments are left out; transfers into the joint account count as Shared household.');
+    parts.push('Transfers and joint-account payments are left out; transfers into the joint account count as Shared household; money moved to the Points pocket counts as Saved, not spent.');
     $('foot').textContent = parts.join(' · ');
     const warn = $('warn');
     warn.replaceChildren();
@@ -398,7 +408,7 @@
     const key = document.documentElement.clientWidth + '|' + state.cat;
     if (key === lockedFor) return;
     lockedFor = key;
-    const els = ['take', 'k1-label', 'k1-note', 'k3', 'k3-note', 'cats'].map($);
+    const els = ['take', 'k1-label', 'k1-note', 'k2-label', 'k2-note', 'k3', 'k3-note', 'cats'].map($);
     if (state.cat) els.push($('tx-box'));
     els.forEach((e) => { e.style.minHeight = ''; });
     const max = els.map(() => 0), keep = state.month;
