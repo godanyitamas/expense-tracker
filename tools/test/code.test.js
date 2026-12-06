@@ -180,7 +180,7 @@ const pend = t.sheets.Pending.grid;
 assert.deepStrictEqual(pend.slice(1).map((r) => [r[1], r[6]]).sort((a, b) => a[0] - b[0]),
   [[-42.5, 'Amex EUR Tamas Godanyi'], [-7.5, 'Amex EUR Tamas Godanyi'], [-3, 'EUR Tamás Godányi …8462']]);
 const now3 = JSON.parse(JSON.stringify(t.ctx.getMoneyNow_()));
-assert.deepStrictEqual(now3.amex, { owed: 60, booked: 10, pending: 50 });
+assert.deepStrictEqual(now3.amex, { owed: 60, booked: 10, pending: 50, billDue: 0 });
 assert.strictEqual(now3.freeToSpend, 440);
 console.log('12 ok pending kept apart; Amex to pay =', now3.amex.owed, '(booked', now3.amex.booked, '+ pending', now3.amex.pending + '), free =', now3.freeToSpend);
 // The next sync after booking: pending list is rebuilt from the bank, so nothing is counted twice.
@@ -189,4 +189,34 @@ t.ctx.fetchTransactions_ = (uid) => [{ transaction_id: uid + '-t1', booking_date
 t.ctx.syncTransactions();
 assert.strictEqual(t.sheets.Pending.grid.length, 1);
 console.log('   ok next sync without pending: Pending tab emptied');
+// 13. Amex bill gap (as on 30 Nov 2026): Amex books the direct debit on the statement date, but it
+//     leaves Revolut about a week later. Until a matching Revolut debit (booked or pending) shows up,
+//     the bill still counts in "Amex to pay"; afterwards it doesn't, so nothing is counted twice.
+const AX = 'Amex EUR TAMAS GODANYI', RV = 'EUR Tamás Godányi …8462', JT = 'EUR KATIA OUTAYEB & TAMAS ARON GODANYI …3504';
+const txr = (date, amount, merchant, account, currency = 'EUR') => ['k', date, amount, currency, merchant, merchant, 'x', account];
+const due = (tx, pend, today) => t.ctx.amexBillDue_(tx, pend, new Date(today));
+const base = [txr('2026-11-07', -437.9, 'DF64 COFFEE GRINDER', AX), txr('2026-11-09', -277.83, 'AMAZON FR', AX),
+  txr('2026-11-30', '715.73', 'PRELEVEMENT AUTOMATIQUE ENREGISTRE-MERCI', AX)];
+assert.strictEqual(t.ctx.amexOwed_(base), 0);                                  // Amex side alone says "paid"
+assert.strictEqual(due(base, [], '2026-12-06T12:00:00'), 715.73);              // not yet off Revolut
+assert.strictEqual(due(base.concat([txr('2026-12-06', -715.73, 'Amex refund', AX)]), [], '2026-12-06T12:00:00'), 715.73); // Amex rows don't match
+assert.strictEqual(due(base.concat([txr('2026-12-07', -715.73, 'American Express', JT)]), [], '2026-12-07T12:00:00'), 715.73); // joint doesn't match
+assert.strictEqual(due(base, [['07/12/2026', -715.73, 'EUR', 'American Express', '', '', RV]], '2026-12-07T12:00:00'), 0); // pending on Revolut
+assert.strictEqual(due(base.concat([txr('2026-12-07', '-715.73', 'American Express', RV)]), [], '2026-12-08T12:00:00'), 0); // booked on Revolut
+assert.strictEqual(due(base.concat([txr('2026-12-07', -715.70, 'American Express', RV)]), [], '2026-12-08T12:00:00'), 715.73); // amount must match
+assert.strictEqual(due(base, [], '2026-12-21T12:00:00'), 0);                   // >20 days: assume paid elsewhere
+assert.strictEqual(due([txr('2026-11-20', 30, 'Refund shop', AX)], [], '2026-11-21T12:00:00'), 0); // refunds aren't bills
+// Through getMoneyNow_: owed and free to spend include the bill until it is debited.
+t = setup({ sessions: { SESSION: rev, SESSION_AMEX: amex(future) }, balances: { 'rev-1': [B('ITAV', 2000)] } });
+t.ctx.dailyRun();
+const today = new Date(); const iso = (d) => d.toISOString().slice(0, 10);
+const ago = (n) => iso(new Date(today.getTime() - n * 864e5));
+t.sheets.Transactions.grid.push(['amex-1:p', ago(2), 10, 'EUR', 'PRELEVEMENT AUTOMATIQUE ENREGISTRE-MERCI', '', 'Transfers', 'Amex EUR Tamas Godanyi']);
+const now4 = JSON.parse(JSON.stringify(t.ctx.getMoneyNow_()));
+assert.deepStrictEqual(now4.amex, { owed: 10, booked: 0, pending: 0, billDue: 10 });
+assert.strictEqual(now4.freeToSpend, 1990);
+t.sheets.Transactions.grid.push(['rev-1:d', ago(0), -10, 'EUR', 'American Express', '', 'Transfers', 'EUR Tamás Godányi …8462']);
+const now5 = JSON.parse(JSON.stringify(t.ctx.getMoneyNow_()));
+assert.deepStrictEqual(now5.amex, { owed: 0, booked: 0, pending: 0, billDue: 0 });
+console.log('13 ok Amex bill counted until debited from Revolut: owed', now4.amex.owed, '->', now5.amex.owed);
 console.log('ALL SERVER TESTS PASSED');
