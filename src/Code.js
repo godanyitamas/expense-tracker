@@ -389,7 +389,46 @@ function amexOwed_(txRows) {
   const sum = txRows
     .filter(r => String(r[COL.account - 1]).startsWith('Amex ') && r[COL.currency - 1] === MAIN_CURRENCY)
     .reduce((s, r) => s + (Number(r[COL.amount - 1]) || 0), 0);
-  return Math.round(-sum * 100) / 100;
+  return Math.round(-sum * 100) / 100 || 0; // no -0 when everything is paid
+}
+
+// Amex bills marked paid on the Amex side but not yet debited from Revolut (positive = still to leave
+// Revolut). Amex books the direct debit ("PRELEVEMENT AUTOMATIQUE...") on the statement date, but the
+// money leaves Revolut about a week later; until then amexOwed_ already counts the bill as paid.
+// A bill is matched by a personal Revolut EUR debit of the same amount, booked (Transactions) or pending
+// (Pending, which the available balance already includes), from 3 days before to 20 days after it.
+// Bills older than 20 days with no match are assumed paid from elsewhere.
+const AMEX_BILL_RE = /pr[eé]l[eè]vement|payment received|paiement re[cç]u/i;
+const AMEX_BILL_WINDOW_DAYS = 20;
+
+function amexBillDue_(txRows, pendingRows, today) {
+  const DAY = 864e5;
+  const day = v => {
+    if (v && typeof v.getFullYear === 'function') return Date.UTC(v.getFullYear(), v.getMonth(), v.getDate());
+    const s = String(v), iso = s.match(/^(\d{4})-(\d{2})-(\d{2})/), uk = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+    return iso ? Date.UTC(+iso[1], iso[2] - 1, +iso[3]) : uk ? Date.UTC(+uk[3], uk[2] - 1, +uk[1]) : NaN;
+  };
+  const cents = v => Math.round((Number(String(v).replace(/,/g, '')) || 0) * 100);
+  const isAmex = a => String(a).startsWith('Amex ');
+  const isJoint = a => /KATIA OUTAYEB/i.test(a);
+  const bills = txRows
+    .filter(r => isAmex(r[COL.account - 1]) && r[COL.currency - 1] === MAIN_CURRENCY && cents(r[COL.amount - 1]) > 0 &&
+      AMEX_BILL_RE.test(r[COL.merchant - 1] + ' ' + r[COL.desc - 1]))
+    .map(r => ({ day: day(r[COL.date - 1]), cents: cents(r[COL.amount - 1]) }));
+  const debits = txRows
+    .filter(r => !isAmex(r[COL.account - 1]) && !isJoint(r[COL.account - 1]) && r[COL.currency - 1] === MAIN_CURRENCY)
+    .map(r => ({ day: day(r[COL.date - 1]), cents: cents(r[COL.amount - 1]) }))
+    .concat(pendingRows.filter(r => !isAmex(r[6]) && !isJoint(r[6]) && r[2] === MAIN_CURRENCY)
+      .map(r => ({ day: day(r[0]), cents: cents(r[1]) })))
+    .filter(d => d.cents < 0);
+  const t = day(today);
+  let due = 0;
+  bills.sort((a, b) => a.day - b.day).forEach(b => {
+    const i = debits.findIndex(d => d.cents === -b.cents && d.day >= b.day - 3 * DAY && d.day <= b.day + AMEX_BILL_WINDOW_DAYS * DAY);
+    if (i >= 0) debits.splice(i, 1);
+    else if (t - b.day <= AMEX_BILL_WINDOW_DAYS * DAY) due += b.cents;
+  });
+  return due / 100;
 }
 
 // "Right now" numbers for the dashboard: personal Revolut balance, joint account balance,
@@ -418,9 +457,11 @@ function getMoneyNow_() {
     const tx = ss.getSheetByName(TX_SHEET);
     const data = tx.getLastRow() > 1 ? tx.getRange(2, 1, tx.getLastRow() - 1, TX_HEADERS.length).getValues() : [];
     const ps = ss.getSheetByName(PENDING_SHEET);
-    const pending = ps && ps.getLastRow() > 1 ? amexPending_(ps.getRange(2, 1, ps.getLastRow() - 1, PENDING_HEADERS.length).getValues()) : 0;
+    const pRows = ps && ps.getLastRow() > 1 ? ps.getRange(2, 1, ps.getLastRow() - 1, PENDING_HEADERS.length).getValues() : [];
+    const pending = amexPending_(pRows);
     const booked = amexOwed_(data);
-    amex = { owed: Math.round((booked + pending) * 100) / 100, booked, pending };
+    const billDue = amexBillDue_(data, pRows, new Date());
+    amex = { owed: Math.round((booked + pending + billDue) * 100) / 100, booked, pending, billDue };
   }
   return { revolut, joint, amex,
     freeToSpend: revolut ? Math.round((revolut.amount - (amex ? amex.owed : 0)) * 100) / 100 : null };

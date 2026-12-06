@@ -44,8 +44,8 @@ const data = {
   now: {
     revolut: { account: 'EUR Mock …0001', amount: 1843.2, currency: 'EUR', type: 'ITAV', at: now.toISOString() },
     joint: { account: 'EUR Mock joint …0002', amount: 412.35, currency: 'EUR', type: 'ITAV', at: now.toISOString() },
-    amex: { owed: 194.1, booked: 194.1, pending: 0 },
-    freeToSpend: 1649.1,
+    amex: { owed: 909.83, booked: 194.1, pending: 0, billDue: 715.73 },
+    freeToSpend: 933.37,
   },
   // Amex expiring soon, so the preview shows the expiry warning too.
   connections: [
