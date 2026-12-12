@@ -189,4 +189,12 @@ t.ctx.fetchTransactions_ = (uid) => [{ transaction_id: uid + '-t1', booking_date
 t.ctx.syncTransactions();
 assert.strictEqual(t.sheets.Pending.grid.length, 1);
 console.log('   ok next sync without pending: Pending tab emptied');
+// Amex spending counts when the bill leaves Revolut: the Revolut debit is "Amex bill", even if a rule matches.
+{
+  const c = t.ctx.categorize_, rules = [['american express', 'Shopping']];
+  assert.strictEqual(c('American Express Carte-France', 'XXXX American Express Carte-France', -715.73, rules, 'EUR Tamás Godányi …8462'), 'Amex bill');
+  assert.strictEqual(c('PRELEVEMENT AUTOMATIQUE ENREGISTRE-MERCI', '', 715.73, [], 'Amex EUR TAMAS GODANYI'), 'Transfers');
+  assert.strictEqual(c('DF64 COFFEE GRINDER', '', -437.9, [['df64', 'Shopping']], 'Amex EUR TAMAS GODANYI'), 'Shopping');
+  console.log('   ok Revolut debit to Amex = Amex bill; Amex payment received = Transfers');
+}
 console.log('ALL SERVER TESTS PASSED');

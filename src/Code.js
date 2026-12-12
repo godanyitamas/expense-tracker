@@ -109,7 +109,7 @@ function buildDashboard_(ss) {
   d.getRange('B2').setFormula('=SUM(B4:B40)').setNumberFormat('#,##0');
 
   d.getRange('A3').setFormula(
-    `=IFERROR(QUERY(Transactions!B:G,"select G, 0-sum(C) where C < 0 and D = '${cur}' and G <> 'Transfers' ` +
+    `=IFERROR(QUERY(Transactions!B:H,"select G, 0-sum(C) where C < 0 and D = '${cur}' and G <> 'Transfers' and not H starts with 'Amex ' ` +
     `and B >= date '"&TEXT(B1,"yyyy-mm-dd")&"' and B <= date '"&TEXT(EOMONTH(B1,0),"yyyy-mm-dd")&"' ` +
     `group by G order by 0-sum(C) desc label G 'Category', 0-sum(C) 'Spent (${cur})'",1),"No data yet")`);
   for (let r = 4; r <= 40; r++) {
@@ -118,7 +118,7 @@ function buildDashboard_(ss) {
   }
 
   d.getRange('E3').setFormula(
-    `=IFERROR(QUERY(Transactions!B:G,"select year(B), month(B)+1, 0-sum(C) where C < 0 and D = '${cur}' and G <> 'Transfers' ` +
+    `=IFERROR(QUERY(Transactions!B:H,"select year(B), month(B)+1, 0-sum(C) where C < 0 and D = '${cur}' and G <> 'Transfers' and not H starts with 'Amex ' ` +
     `group by year(B), month(B)+1 order by year(B) desc, month(B)+1 desc limit 12 ` +
     `label year(B) 'Year', month(B)+1 'Month', 0-sum(C) 'Spent (${cur})'",1),"No data yet")`);
   for (let r = 4; r <= 15; r++) {
@@ -516,16 +516,19 @@ function loadRules_() {
     .filter(r => r[0]);
 }
 
-// The Amex bill is paid from Revolut. Its purchases already count on the Amex rows (by purchase
-// date), so both sides of the payment are Transfers, or the spending would be counted twice:
-// - a Revolut (non-Amex) debit to American Express, whatever the rules say;
-// - a credit on the Amex account that no rule matches (the "payment received"; refunds from a
-//   merchant keep that merchant's category through its rule). A card credit is never income.
+// The Amex bill is paid from Revolut, and Amex spending counts when that money leaves Revolut:
+// - a Revolut (non-Amex) debit to American Express is "Amex bill" (counted as spending), whatever
+//   the rules say;
+// - rows on the Amex account are never counted as spending (the ChartData formulas leave out
+//   accounts starting with "Amex "); they only feed "Amex to pay". They keep their categories so
+//   they read sensibly. A credit there that no rule matches (the "payment received") is a
+//   Transfer: a card credit is never income.
+const AMEX_BILL = 'Amex bill';
 const isAmex_ = account => /^Amex /.test(String(account || ''));
 
 function categorize_(merchant, desc, amount, rules, account) {
   const text = ' ' + norm_(merchant + ' ' + desc) + ' ';
-  if (amount < 0 && !isAmex_(account) && /\s(american express|amex)\s/.test(text)) return 'Transfers';
+  if (amount < 0 && !isAmex_(account) && /\s(american express|amex)\s/.test(text)) return AMEX_BILL;
   const hit = rules.find(([match]) => text.includes(' ' + match)); // match must start at a word boundary
   if (hit) return hit[1];
   if (amount > 0 && isAmex_(account)) return 'Transfers';
@@ -596,7 +599,7 @@ function onOpen() {
 const CLAUDE_MODEL = 'claude-opus-5-5';
 const CLAUDE_RECENT_DAYS = 30;   // the daily sync only looks at rows this recent
 const CLAUDE_MAX_MERCHANTS = 80; // per request
-const CLAUDE_NOT_OFFERED = ['Salary', 'Income', 'Transfers', 'Saved', UNCATEGORIZED];
+const CLAUDE_NOT_OFFERED = ['Salary', 'Income', 'Transfers', 'Saved', AMEX_BILL, UNCATEGORIZED];
 
 // Menu / editor: every Uncategorized debit, however old.
 function categorizeWithClaude() {
