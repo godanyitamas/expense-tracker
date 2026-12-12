@@ -76,7 +76,7 @@
 <div class="wrap">
   <header>
     <h1>My spending</h1>
-    <p class="take" id="take"></p>
+    <p class="take hidden" id="take"></p>
   </header>
   <div class="warn hidden" id="warn"></div>
   <section class="card now hidden" id="now">
@@ -92,7 +92,6 @@
   <section class="kpis">
     <div class="kpi"><div class="label" id="k1-label">Spent</div><div class="value" id="k1"></div><div class="note" id="k1-note"></div></div>
     <div class="kpi"><div class="label" id="k2-label">Saved</div><div class="value" id="k2"></div><div class="note" id="k2-note"></div></div>
-    <div class="kpi"><div class="label">Biggest category</div><div class="value text" id="k3"></div><div class="note" id="k3-note"></div></div>
   </section>
  
   <div class="grid2">
@@ -226,16 +225,6 @@
   function renderTop() {
     const m = state.month, tot = total.get(m) || 0, avg = avgBefore(m, (k) => total.get(k));
     const sofar = m === nowKey ? ' so far' : '';
-    const take = $('take'); take.replaceChildren();
-    const add = (txt, bold) => { const n = document.createElement(bold ? 'b' : 'span'); n.textContent = txt; take.appendChild(n); };
-    add(mLong(m) + sofar + ': '); add(eur0.format(tot), true); add(' spent');
-    if (avg) { add(', '); add(signed(tot / avg - 1), true); add(' vs your 6-month average.'); } else add('.');
-    const sal = salary.get(m), left = sal ? sal.amount - tot : null;
-    if (sal) {
-      if (left >= 0) { add(' '); add(eur0.format(left), true); add(' of your salary left' + (sofar ? '.' : ' (' + pct(left / sal.amount) + ' unspent).')); }
-      else { add(' '); add(eur0.format(-left), true); add(' more than your salary.'); }
-    }
- 
     $('k1-label').textContent = 'Spent in ' + mLong(m) + sofar;
     $('k1').textContent = eur0.format(tot);
     const note = $('k1-note'); note.replaceChildren();
@@ -249,9 +238,6 @@
     $('k2').className = 'value' + (sv > 0 ? ' down' : sv < 0 ? ' up' : '');
     $('k2-note').textContent = sv < 0 ? 'taken out of Points pocket'
       : sv12 ? eur0.format(sv12) + ' in the last 12 months' : 'Moves to Points pocket';
-    const top = catsFor(m)[0];
-    $('k3').textContent = top ? top.category : '—';
-    $('k3-note').textContent = top ? eur0.format(top.amount) + (top.share != null ? ' · ' + pct(top.share) + ' of the month' : '') : '';
     $('cats-title').textContent = 'By category · ' + mLong(m);
   }
  
@@ -408,7 +394,7 @@
     const key = document.documentElement.clientWidth + '|' + state.cat;
     if (key === lockedFor) return;
     lockedFor = key;
-    const els = ['take', 'k1-label', 'k1-note', 'k2-label', 'k2-note', 'k3', 'k3-note', 'cats'].map($);
+    const els = ['k1-label', 'k1-note', 'k2-label', 'k2-note', 'cats'].map($);
     if (state.cat) els.push($('tx-box'));
     els.forEach((e) => { e.style.minHeight = ''; });
     const max = els.map(() => 0), keep = state.month;
@@ -422,7 +408,7 @@
   }
  
   function render(anchor) {
-    if (!state.month) { $('take').textContent = 'No data yet.'; return; }
+    if (!state.month) { $('take').textContent = 'No data yet.'; $('take').classList.remove('hidden'); return; }
     const before = anchor ? anchor.getBoundingClientRect().top : null;
     // If the page got shorter (e.g. the detail card closed at the bottom), the browser would pull
     // the scroll position up and the content would jump. Hold the old height until the user
