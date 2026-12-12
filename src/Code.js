@@ -109,7 +109,7 @@ function buildDashboard_(ss) {
   d.getRange('B2').setFormula('=SUM(B4:B40)').setNumberFormat('#,##0');
 
   d.getRange('A3').setFormula(
-    `=IFERROR(QUERY(Transactions!B:H,"select G, 0-sum(C) where C < 0 and D = '${cur}' and G <> 'Transfers' and not H starts with 'Amex ' ` +
+    `=IFERROR(QUERY(Transactions!B:H,"select G, 0-sum(C) where C <> 0 and D = '${cur}' and G <> 'Transfers' and G <> 'Income' and G <> 'Salary' and not H starts with 'Amex ' ` +
     `and B >= date '"&TEXT(B1,"yyyy-mm-dd")&"' and B <= date '"&TEXT(EOMONTH(B1,0),"yyyy-mm-dd")&"' ` +
     `group by G order by 0-sum(C) desc label G 'Category', 0-sum(C) 'Spent (${cur})'",1),"No data yet")`);
   for (let r = 4; r <= 40; r++) {
@@ -118,7 +118,7 @@ function buildDashboard_(ss) {
   }
 
   d.getRange('E3').setFormula(
-    `=IFERROR(QUERY(Transactions!B:H,"select year(B), month(B)+1, 0-sum(C) where C < 0 and D = '${cur}' and G <> 'Transfers' and not H starts with 'Amex ' ` +
+    `=IFERROR(QUERY(Transactions!B:H,"select year(B), month(B)+1, 0-sum(C) where C <> 0 and D = '${cur}' and G <> 'Transfers' and G <> 'Income' and G <> 'Salary' and not H starts with 'Amex ' ` +
     `group by year(B), month(B)+1 order by year(B) desc, month(B)+1 desc limit 12 ` +
     `label year(B) 'Year', month(B)+1 'Month', 0-sum(C) 'Spent (${cur})'",1),"No data yet")`);
   for (let r = 4; r <= 15; r++) {
