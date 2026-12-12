@@ -1,6 +1,6 @@
 # Revolut expense tracker — project context
 
-Last updated: 7 Nov 2026. Update this file whenever something structural changes.
+Last updated: 12 Dec 2026. Update this file whenever something structural changes.
 
 ## Goal and principles
 Automatic, phone-first tracker of Revolut spending. Free, simple, "design once and leave it". The Google Sheet is the single source of truth; dashboards only display it. Later: add an IBKR investments view (official IBKR connector exists in Claude).
@@ -39,6 +39,7 @@ Script properties: `EB_APP_ID`, `EB_PRIVATE_KEY`, `REDIRECT_URL` (the `/exec` UR
 - Category "Transfers" is excluded: own top-ups (Google Pay top-up), pocket moves ("To EUR…", "Exchanged to EUR"), money from/to Katia (girlfriend) directly.
 - **Salary** (category "Salary", credits, so never counted as spending): Accenture Hungary until Oct 2026, paid by the 10th to OTP and moved to Revolut as "Google Pay Top-Up by *4749" (one per month, 6th–10th, Apr–Oct 2026 tagged by hand; extra top-ups in the same month stay Transfers). Avanade France from 28 Oct 2026, paid at the end of the month for the next month's budget, tagged by the "avanade" rule. The HUF Revolut account is not synced, so Jan–Mar 2026 salary is an estimate.
 - Payments made **from the joint account** (account label contains "KATIA OUTAYEB") are excluded. The monthly €800 personal → joint transfer counts as **Shared household** and covers rent, utilities, cat food and other mutual costs.
+- **Savings** (category "Saved", rule on "To EUR Points pocket") **count as spending**, by calendar month (since 12 Dec 2026; before that they were excluded). ChartData D shows the Saved amount per calendar month and is also part of C. The 28 Nov 2026 €2,000 move was split by hand: the bank row was changed to −1,000 (November) and a manual row (key `manual:points-pocket-2026-12`, 1 Dec, −1,000) holds December's share. Sync dedupes on the key only, so both survive.
 - Uber Eats and Deliveroo → "Delivery (food & groceries)" (used for both restaurants and groceries).
 - Switzerland (Aug 2026) and Andalusia (Mar–Apr 2026) trip merchants → Travel.
 - Peter Herbai → Subscriptions (Spotify family share).
@@ -53,6 +54,7 @@ Script properties: `EB_APP_ID`, `EB_PRIVATE_KEY`, `REDIRECT_URL` (the `/exec` UR
 - Claude's Google Sheets connector can edit the sheet but **not** Apps Script. Code changes need the user to paste them into the editor.
 - After changing `Dashboard.html` or `doGet`: Deploy → Manage deployments → edit (pencil) → New version. Never create a new deployment, since the `/exec` URL must stay the same (it is the Enable Banking redirect).
 - Rules added through the connector don't trigger `onEdit`; they apply to Uncategorized rows on the next daily sync, or immediately via `recategorizeAll`.
+- **Adding a row through the Sheets connector:** `append_values` on `Transactions!A1` inserted the row above the header. Write to an explicit empty row instead (or move it after).
 - Sheets QUERY has no unary minus: use `0-sum(C)`, not `-sum(C)`. Spreadsheet locale is en_GB.
 - The rule "distri" (Groceries) also catches "Distribusion Aerobus"; known, minor.
 - Some money received back is categorized "Income"; this matters only if an income/savings view is added.

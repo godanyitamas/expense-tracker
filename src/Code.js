@@ -109,7 +109,7 @@ function buildDashboard_(ss) {
   d.getRange('B2').setFormula('=SUM(B4:B40)').setNumberFormat('#,##0');
 
   d.getRange('A3').setFormula(
-    `=IFERROR(QUERY(Transactions!B:G,"select G, 0-sum(C) where C < 0 and D = '${cur}' and G <> 'Transfers' and G <> 'Saved' ` +
+    `=IFERROR(QUERY(Transactions!B:G,"select G, 0-sum(C) where C < 0 and D = '${cur}' and G <> 'Transfers' ` +
     `and B >= date '"&TEXT(B1,"yyyy-mm-dd")&"' and B <= date '"&TEXT(EOMONTH(B1,0),"yyyy-mm-dd")&"' ` +
     `group by G order by 0-sum(C) desc label G 'Category', 0-sum(C) 'Spent (${cur})'",1),"No data yet")`);
   for (let r = 4; r <= 40; r++) {
@@ -118,7 +118,7 @@ function buildDashboard_(ss) {
   }
 
   d.getRange('E3').setFormula(
-    `=IFERROR(QUERY(Transactions!B:G,"select year(B), month(B)+1, 0-sum(C) where C < 0 and D = '${cur}' and G <> 'Transfers' and G <> 'Saved' ` +
+    `=IFERROR(QUERY(Transactions!B:G,"select year(B), month(B)+1, 0-sum(C) where C < 0 and D = '${cur}' and G <> 'Transfers' ` +
     `group by year(B), month(B)+1 order by year(B) desc, month(B)+1 desc limit 12 ` +
     `label year(B) 'Year', month(B)+1 'Month', 0-sum(C) 'Spent (${cur})'",1),"No data yet")`);
   for (let r = 4; r <= 15; r++) {
@@ -791,7 +791,7 @@ function getDashboardData_() {
   const num = v => (typeof v === 'number' ? v : Number(String(v).replace(/[^0-9.\-]/g, '')) || 0);
   const last = sh.getLastRow();
 
-  // D = Saved: net money moved to the Points pocket that month (category "Saved", not spending).
+  // D = Saved: net money moved to the Points pocket that month (category "Saved", also counted in Total).
   const months = sh.getRange('A2:D13').getValues()
     .filter(r => r[0] !== '')
     .map(r => ({ month: ym(r[0]), total: num(r[2]), saved: num(r[3]) }));

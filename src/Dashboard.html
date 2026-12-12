@@ -150,7 +150,7 @@
   const monthKeys = months.map((m) => m.month);
   const total = new Map(months.map((m) => [m.month, m.total]));
   const catAmt = new Map(D.cats.map((r) => [r.month + '|' + r.category, r.amount]));
-  // Saved: net money moved to the Points pocket per month (category "Saved"; never counted as spending).
+  // Saved: net money moved to the Points pocket per month (category "Saved"; counted as spending, by calendar month).
   const saved = new Map(months.map((m) => [m.month, m.saved || 0]));
   const salary = new Map((D.salary || []).map((r) => [r.month, r]));
   const avgBefore = (m, get) => {
@@ -232,7 +232,7 @@
     if (avg) { add(', '); add(signed(tot / avg - 1), true); add(' vs your 6-month average.'); } else add('.');
     const sal = salary.get(m), left = sal ? sal.amount - tot : null;
     if (sal) {
-      if (left >= 0) { add(' '); add(eur0.format(left), true); add(' of your salary left' + (sofar ? '.' : ' (' + pct(left / sal.amount) + ' saved).')); }
+      if (left >= 0) { add(' '); add(eur0.format(left), true); add(' of your salary left' + (sofar ? '.' : ' (' + pct(left / sal.amount) + ' unspent).')); }
       else { add(' '); add(eur0.format(-left), true); add(' more than your salary.'); }
     }
  
@@ -383,7 +383,7 @@
     const conns = D.connections || (D.validUntil ? [{ bank: 'Revolut', validUntil: D.validUntil, renewUrl: D.renewUrl }] : []);
     const dateLong = (d) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
     conns.forEach((c) => { if (c.validUntil) parts.push(`${c.bank} access until ${dateLong(c.validUntil)}`); });
-    parts.push('Transfers and joint-account payments are left out; transfers into the joint account count as Shared household; money moved to the Points pocket counts as Saved, not spent.');
+    parts.push('Transfers and joint-account payments are left out; transfers into the joint account count as Shared household; money moved to the Points pocket counts as spending, in the category Saved.');
     $('foot').textContent = parts.join(' · ');
     const warn = $('warn');
     warn.replaceChildren();

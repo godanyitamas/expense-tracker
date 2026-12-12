@@ -180,7 +180,7 @@ const pend = t.sheets.Pending.grid;
 assert.deepStrictEqual(pend.slice(1).map((r) => [r[1], r[6]]).sort((a, b) => a[0] - b[0]),
   [[-42.5, 'Amex EUR Tamas Godanyi'], [-7.5, 'Amex EUR Tamas Godanyi'], [-3, 'EUR Tamás Godányi …8462']]);
 const now3 = JSON.parse(JSON.stringify(t.ctx.getMoneyNow_()));
-assert.deepStrictEqual(now3.amex, { owed: 60, booked: 10, pending: 50 });
+assert.deepStrictEqual(now3.amex, { owed: 60, booked: 10, pending: 50, billDue: 0 });
 assert.strictEqual(now3.freeToSpend, 440);
 console.log('12 ok pending kept apart; Amex to pay =', now3.amex.owed, '(booked', now3.amex.booked, '+ pending', now3.amex.pending + '), free =', now3.freeToSpend);
 // The next sync after booking: pending list is rebuilt from the bank, so nothing is counted twice.
